@@ -6,7 +6,6 @@ import { generateConcepts } from '../server/lib/concept-strategy.js';
 import { buildPromptPair, CLIP_SECONDS, MODEL_TARGET } from '../server/lib/prompts.js';
 import { generateSeo } from '../server/lib/seo-strategy.js';
 import { HASHTAG_LIMIT, buildHashtags } from '../server/lib/seo.js';
-import { localConfig } from '../server/lib/ai.js';
 
 // --- helpers ---------------------------------------------------------------
 
@@ -26,8 +25,7 @@ function sampleProfile() {
   });
 }
 
-const local = localConfig();
-local.mode = 'local-heuristic';
+const local = { mode: 'local-heuristic', model: 'built-in' };
 
 // --- analyzer --------------------------------------------------------------
 
