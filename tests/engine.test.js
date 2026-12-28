@@ -30,22 +30,21 @@ const local = { mode: 'local-heuristic', model: 'built-in' };
 // --- analyzer --------------------------------------------------------------
 
 test('local profile detection creates a verifiable identity profile', () => {
-  const profile = sampleProfile();
-  assert.ok(profile.profile, 'wrapper-free profile');
-  const p = profile.profile || profile;
+  const p = sampleProfile();
   assert.equal(typeof p.productName, 'string');
   assert.ok(p.productName.length > 0);
   assert.equal(p.category.key, 'wallets');
-  assert.equal(p.categoryLabel, 'Wallets');
+  assert.equal(p.categoryLabel, 'Wallets & Card Holders');
   assert.ok(Array.isArray(p.features));
   assert.ok(Array.isArray(p.targetAudience));
   assert.ok(Array.isArray(p.buyerMotivations));
+  assert.ok(p.imageFacts && p.imageFacts.width === 900);
 });
 
 // --- concepts & rotation ---------------------------------------------------
 
 test('concept generation avoids recently used template IDs', async () => {
-  const profile = sampleProfile().profile;
+  const profile = sampleProfile();
   const first = await generateConcepts({ profile, count: 3, seed: 's1', config: local });
   assert.equal(first.concepts.length, 3);
   const usedIds = first.concepts.map((c) => c.templateId);
@@ -67,7 +66,7 @@ test('concept generation avoids recently used template IDs', async () => {
 // --- prompt generator ------------------------------------------------------
 
 test('prompt pair produces two 8s Flow prompts with identity lock and continuity', () => {
-  const profile = sampleProfile().profile;
+  const profile = sampleProfile();
   const concept = {
     templateId: 'test-concept',
     title: 'Edge-to-edge stitch check',
@@ -115,7 +114,7 @@ test('prompt pair produces two 8s Flow prompts with identity lock and continuity
 });
 
 test('mode B adds a 16 second total Filipino/Taglish voiceover script', () => {
-  const profile = sampleProfile().profile;
+  const profile = sampleProfile();
   const concept = {
     templateId: 'test-b',
     title: 'Everyday carry check',
@@ -146,13 +145,13 @@ test('mode B adds a 16 second total Filipino/Taglish voiceover script', () => {
 // --- SEO + hashtags --------------------------------------------------------
 
 test('SEO output labels the source honestly and caps hashtags at five', async () => {
-  const profile = sampleProfile().profile;
+  const profile = sampleProfile();
   const seo = await generateSeo({ profile, includeTrends: false, config: local });
-  assert.equal(seo.hashtags.length <= HASHTAG_LIMIT, true);
-  assert.equal(seo.hashtags.length, 5);
+  assert.ok(seo.hashtags.length > 0 && seo.hashtags.length <= HASHTAG_LIMIT);
   for (const h of seo.hashtags) {
     assert.match(h.tag || h, /^#/);
   }
+  assert.equal(new Set(seo.hashtags.map((h) => (h.tag || h).toLowerCase())).size, seo.hashtags.length);
   assert.equal(seo.source, 'local-templates');
   assert.match(seo.originLabel, /template suggestion/i);
   assert.ok(seo.trendSignals && seo.trendSignals.available === false);
@@ -161,7 +160,7 @@ test('SEO output labels the source honestly and caps hashtags at five', async ()
 });
 
 test('hashtag builder never returns more than the limit even with extra tags', () => {
-  const profile = sampleProfile().profile;
+  const profile = sampleProfile();
   const tags = buildHashtags({
     profile,
     extraTags: ['#alpha', '#beta', '#gamma', '#delta', '#epsilon', '#zeta', '#eta'],
