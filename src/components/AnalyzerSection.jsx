@@ -120,7 +120,14 @@ export function ProfileSummary({ profile }) {
       </dd>
       <dt>Target audience</dt>
       <dd>
-        <span className="value">{profile.targetAudience || <span className="faint">not established</span>}</span>
+        <div className="chips">
+          {(Array.isArray(profile.targetAudience) ? profile.targetAudience : [profile.targetAudience])
+            .filter(Boolean)
+            .map((t) => (
+              <Chip key={t}>{t}</Chip>
+            ))}
+          {!profile.targetAudience?.length ? <span className="faint">not established</span> : null}
+        </div>
       </dd>
       <dt>Buyer motivations</dt>
       <dd>
@@ -150,7 +157,7 @@ export default function AnalyzerSection({ profile, onChange, onSave, analysisMet
   const set = (patch) => onChange({ ...profile, ...patch });
   const categories = catalog?.categories || [];
   const current = categories.find((c) => c.key === profile.category?.key);
-  const needs = profile.needsConfirmation || [];
+  const needs = profile.needConfirmation || [];
 
   return (
     <>
@@ -184,8 +191,16 @@ export default function AnalyzerSection({ profile, onChange, onSave, analysisMet
 
         <div className="row" style={{ marginTop: 12 }}>
           <Chip tone="accent">Profile ID {profile.id}</Chip>
-          <Chip>{profile.imageCount || 0} reference image{profile.imageCount === 1 ? '' : 's'}</Chip>
-          {profile.profileStatus ? <Chip tone={profile.profileStatus === 'complete' ? 'good' : 'warn'}>{profile.profileStatus}</Chip> : null}
+          <Chip>
+            {profile.imageFacts?.count || 0} reference image{(profile.imageFacts?.count || 0) === 1 ? '' : 's'}
+          </Chip>
+          {profile.imageFacts?.width ? (
+            <Chip>
+              {profile.imageFacts.width}×{profile.imageFacts.height}px
+            </Chip>
+          ) : null}
+          {profile.imageFacts?.format ? <Chip>{profile.imageFacts.format}</Chip> : null}
+          {needs.length ? <Chip tone="warn">{needs.length} to confirm</Chip> : <Chip tone="good">profile complete</Chip>}
         </div>
       </Card>
 
@@ -259,7 +274,13 @@ export default function AnalyzerSection({ profile, onChange, onSave, analysisMet
           </div>
           <div className="field">
             <span className="field-label">Target audience</span>
-            <input type="text" value={profile.targetAudience || ''} onChange={(e) => set({ targetAudience: e.target.value })} />
+            <input
+              type="text"
+              value={Array.isArray(profile.targetAudience) ? profile.targetAudience.join(', ') : profile.targetAudience || ''}
+              onChange={(e) =>
+                set({ targetAudience: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })
+              }
+            />
           </div>
         </div>
 
