@@ -1,0 +1,16 @@
+{
+  "name": "ai-affiliate-content-strategist",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Private AI affiliate content strategist and Flow video prompt generator for Philippine affiliate marketing.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "vite build",
+    "start": "node server/index.js",
+    "dev": "vite",
+    "test": "node --test tests/*.test.js"
+  }
+}
