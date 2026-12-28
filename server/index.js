@@ -126,7 +126,13 @@ app.get('/api/engine', (_req, res) => {
 
 app.get('/api/catalog', (_req, res) => {
   res.json({
-    categories: CATEGORIES.map((c) => ({ key: c.key, label: c.label, subcategories: c.subcategories.map((s) => s.name) })),
+    categories: CATEGORIES.map((c) => ({
+      key: c.key,
+      label: c.label,
+      subcategories: c.subcategories.map((s) => s.name),
+      movement: c.movement,
+      demoFocus: c.demoFocus
+    })),
     modes: ['A', 'B', 'C'].map((m) => {
       const meta = modeMeta(m);
       return { key: m, label: meta.label };

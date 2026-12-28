@@ -32,6 +32,7 @@ const emptyDraft = {
   concepts: [],
   concept: null,
   conceptMeta: null,
+  analysisMeta: null,
   prompts: null,
   seo: null,
   projectName: ''
@@ -40,6 +41,7 @@ const emptyDraft = {
 export default function App() {
   const [draft, setDraft] = useState(() => ({ ...emptyDraft, ...(loadStore('draft', {}) || {}) }));
   const [engine, setEngine] = useState(null);
+  const [catalog, setCatalog] = useState(null);
   const [products, setProducts] = useState(() => loadStore('products', []) || []);
   const [projects, setProjects] = useState(() => loadStore('projects', []) || []);
   const [rotation, setRotation] = useState(() => loadStore('history', []) || []);
@@ -65,6 +67,12 @@ export default function App() {
       .engine()
       .then((e) => alive && setEngine(e))
       .catch((err) => alive && setBootError(err.message));
+    api
+      .catalog()
+      .then((c) => alive && setCatalog(c))
+      .catch(() => {
+        /* catalog is only needed for the analyzer dropdown + movement policy; the engine pill reports connectivity */
+      });
     return () => {
       alive = false;
     };
@@ -140,7 +148,18 @@ export default function App() {
       };
       const result = await api.analyze(payload);
       const profile = { ...result.profile, id: result.profile.id || `p_${Date.now().toString(36)}`, createdAt: new Date().toISOString() };
-      patch({ profile, concepts: [], concept: null, prompts: null, seo: null });
+      patch({
+        profile,
+        analysisMeta: {
+          aiUsed: Boolean(result.aiUsed),
+          engine: result.engine || null,
+          aiError: result.aiError || null
+        },
+        concepts: [],
+        concept: null,
+        prompts: null,
+        seo: null
+      });
       if (result.aiError) notify(`AI vision unavailable — built the profile locally instead. ${result.aiError}`, 'warn');
       else notify(result.aiUsed ? 'Product profile built with AI vision.' : 'Product profile built with the local engine.');
     } catch (err) {
@@ -159,13 +178,24 @@ export default function App() {
 
   const saveProduct = () => {
     if (!draft.profile) return;
-    const saved = { ...draft.profile, savedAt: new Date().toISOString() };
+    const saved = {
+      ...draft.profile,
+      analysisMeta: draft.analysisMeta || null,
+      savedAt: new Date().toISOString()
+    };
     setProducts((list) => [saved, ...list.filter((p) => p.id !== saved.id)].slice(0, 40));
     notify('Product identity profile saved to history.');
   };
 
   const loadProduct = (product) => {
-    patch({ profile: product, concepts: [], concept: null, prompts: null, seo: null });
+    patch({
+      profile: product,
+      analysisMeta: product.analysisMeta || null,
+      concepts: [],
+      concept: null,
+      prompts: null,
+      seo: null
+    });
     notify(`Loaded profile: ${product.productName}`);
     scrollTo('analyzer');
   };
@@ -297,6 +327,7 @@ export default function App() {
       concept: draft.concept,
       prompts: draft.prompts,
       seo: draft.seo,
+      analysisMeta: draft.analysisMeta || null,
       projectName: name
     };
     setProjects((list) => [project, ...list].slice(0, 60));
@@ -311,6 +342,7 @@ export default function App() {
       concept: project.concept || null,
       prompts: project.prompts || null,
       seo: project.seo || null,
+      analysisMeta: project.analysisMeta || null,
       concepts: project.concept ? [project.concept] : [],
       projectName: project.name || ''
     });
@@ -333,6 +365,19 @@ export default function App() {
   };
 
   const profile = draft.profile;
+  const policy = useMemo(() => {
+    if (!profile) return null;
+    const list = catalog?.categories || [];
+    const found = list.find((c) => c.key === profile.category?.key);
+    if (!found || !found.movement) return null;
+    return {
+      categoryKey: found.key,
+      categoryLabel: found.label,
+      allowed: found.movement.allowed || [],
+      forbidden: found.movement.forbidden || [],
+      handling: found.movement.handling || ''
+    };
+  }, [profile, catalog]);
   const engineBanner = useMemo(() => {
     if (!engine) return null;
     return engine;
@@ -396,13 +441,18 @@ export default function App() {
         <AnalyzerSection
           profile={profile}
           onChange={updateProfile}
-          onSaveProduct={saveProduct}
-          engine={engine}
-          analyzeResponse={null}
-          onGoUpload={() => scrollTo('upload')}
+          onSave={saveProduct}
+          analysisMeta={draft.analysisMeta}
+          catalog={catalog}
+          policy={policy}
+          busy={busy.analyze || busy.concepts}
+          onGenerateConcepts={() => {
+            generateConcepts({});
+            scrollTo('concepts');
+          }}
         />
 
-        <ModeSection mode={draft.mode} setMode={(mode) => patch({ mode, prompts: null })} engine={engine} />
+        <ModeSection mode={draft.mode} setMode={(mode) => patch({ mode, prompts: null })} profile={profile} />
 
         <ConceptsSection
           profile={profile}
