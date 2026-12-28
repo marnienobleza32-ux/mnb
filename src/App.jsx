@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, downloadJson } from './lib/api.js';
-import { readImageFile } from './lib/imageFacts.js';
+import { prepareImages, IMAGE_LIMITS } from './lib/imageFacts.js';
 import { loadStore, saveStore } from './lib/storage.js';
 import { Banner, Toast } from './components/ui.jsx';
 import UploadSection from './components/UploadSection.jsx';
@@ -87,22 +87,19 @@ export default function App() {
         notify('Only image files can be uploaded.', 'warn');
         return;
       }
-      const room = 4 - draft.images.length;
+      const room = IMAGE_LIMITS.maxFiles - draft.images.length;
       if (room <= 0) {
-        notify('You can attach up to 4 reference images.', 'warn');
+        notify(`You can attach up to ${IMAGE_LIMITS.maxFiles} reference images.`, 'warn');
         return;
       }
-      const next = [];
-      for (const file of files.slice(0, room)) {
-        try {
-          next.push(await readImageFile(file));
-        } catch (err) {
-          notify(`Could not read ${file.name}: ${err.message}`, 'bad');
+      try {
+        const next = await prepareImages(files.slice(0, room));
+        if (next.length) {
+          patch({ images: [...draft.images, ...next] });
+          notify(`${next.length} image${next.length > 1 ? 's' : ''} attached.`);
         }
-      }
-      if (next.length) {
-        patch({ images: [...draft.images, ...next] });
-        notify(`${next.length} image${next.length > 1 ? 's' : ''} attached.`);
+      } catch (err) {
+        notify(`Could not read image: ${err.message}`, 'bad');
       }
     },
     [draft.images, notify, patch]
@@ -124,11 +121,11 @@ export default function App() {
       const payload = {
         images: draft.images.map((i) => ({
           dataUrl: i.dataUrl,
-          mimeType: i.mimeType,
+          mimeType: 'image/jpeg',
           name: i.name,
           facts: i.facts,
-          width: i.width,
-          height: i.height
+          width: i.facts?.width,
+          height: i.facts?.height
         })),
         hint: draft.hint,
         notes: draft.notes
