@@ -70,10 +70,18 @@ export default function App() {
     };
   }, []);
 
-  useEffect(() => saveStore('draft', draft), [draft]);
-  useEffect(() => saveStore('products', products), [products]);
-  useEffect(() => saveStore('projects', projects), [projects]);
-  useEffect(() => saveStore('history', rotation), [rotation]);
+  useEffect(() => {
+    saveStore('draft', draft);
+  }, [draft]);
+  useEffect(() => {
+    saveStore('products', products);
+  }, [products]);
+  useEffect(() => {
+    saveStore('projects', projects);
+  }, [projects]);
+  useEffect(() => {
+    saveStore('history', rotation);
+  }, [rotation]);
 
   const setBusyKey = (key, value) => setBusy((b) => ({ ...b, [key]: value }));
   const setErr = (key, value) => setErrors((e) => ({ ...e, [key]: value }));
