@@ -22,32 +22,40 @@ function Beats({ beats, label }) {
 export default function ConceptsSection({
   profile,
   concepts,
+  concept,
   conceptMeta,
-  selectedId,
-  onSelect,
   onGenerate,
-  onNext,
+  onGenerateMore,
+  onSelect,
+  onBuildPrompts,
   busy,
-  history,
-  onClearHistory,
+  error,
+  rotation,
+  onClearRotation,
   onGoUpload
 }) {
   if (!profile) return <NeedProfile onGoUpload={onGoUpload} what="creative concept generation" />;
 
-  const recent = history.slice(0, 12);
+  const recent = (rotation || []).slice(0, 12);
+  const selectedId = concept?.templateId || null;
 
   return (
     <>
       <Card
         title="4 · Creative Concepts"
-        subtitle="Concepts are selected from a template library by category and rotated against your creative history, so recently used sequences are not repeated."
+        subtitle="Concepts come from a category template library and rotate against your creative history, so recently used sequences are not picked again while unused ones remain."
         actions={
           <>
             <button type="button" className="btn small primary" onClick={onGenerate} disabled={busy}>
               {busy ? <Spinner /> : null}
               {concepts.length ? 'Generate new concept' : 'Generate concepts'}
             </button>
-            <button type="button" className="btn small" onClick={onNext} disabled={!concepts.length || !selectedId}>
+            {concepts.length > 1 ? (
+              <button type="button" className="btn small" onClick={onGenerateMore} disabled={busy}>
+                Add more
+              </button>
+            ) : null}
+            <button type="button" className="btn small" onClick={onBuildPrompts} disabled={!selectedId || busy}>
               Build prompts →
             </button>
           </>
@@ -61,18 +69,34 @@ export default function ConceptsSection({
               {conceptMeta.source === 'ai-model' ? 'AI model concepts' : 'Template library rotation'}
             </Chip>
           ) : null}
-          {conceptMeta?.avoided?.length ? <Chip tone="warn">Avoided {conceptMeta.avoided.length} recent</Chip> : null}
+          {conceptMeta?.avoided ? <Chip tone="warn">Avoided {conceptMeta.avoided} recent template(s)</Chip> : null}
         </div>
 
-        {conceptMeta?.aiError ? (
+        {error ? (
           <div style={{ marginTop: 12 }}>
-            <Banner tone="warn" title="AI concepts unavailable">
-              {conceptMeta.aiError}
+            <Banner tone="bad" title="Concept generation failed">
+              {error}
             </Banner>
           </div>
         ) : null}
 
-        {conceptMeta?.usedFallback && !conceptMeta.aiError ? (
+        {conceptMeta?.aiError ? (
+          <div style={{ marginTop: 12 }}>
+            <Banner tone="warn" title="AI concept model unavailable">
+              {conceptMeta.aiError} Local template rotation was used instead.
+            </Banner>
+          </div>
+        ) : null}
+
+        {conceptMeta?.aiUsed && conceptMeta.aiNotUsedReason ? (
+          <div style={{ marginTop: 12 }}>
+            <Banner tone="warn" title="AI concepts not used">
+              {conceptMeta.aiNotUsedReason}. Local template rotation was used instead.
+            </Banner>
+          </div>
+        ) : null}
+
+        {conceptMeta?.usedFallback && !conceptMeta.aiError && !conceptMeta.aiNotUsedReason ? (
           <div style={{ marginTop: 12 }}>
             <Banner tone="warn" title="Rotation limit reached">
               Every template for this category has been used recently, so rotation restarted from the least recently used template.
@@ -93,11 +117,11 @@ export default function ConceptsSection({
                 className={`concept ${selectedId === c.templateId ? 'selected' : ''}`}
                 role="button"
                 tabIndex={0}
-                onClick={() => onSelect(c.templateId)}
+                onClick={() => onSelect(c)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    onSelect(c.templateId);
+                    onSelect(c);
                   }
                 }}
               >
@@ -133,17 +157,17 @@ export default function ConceptsSection({
 
       <Card
         title="Creative history"
-        subtitle="Recently generated concepts. New concept runs skip these templates for the same category."
+        subtitle="Concepts you have selected. New concept runs skip these templates for the same category."
         actions={
           recent.length ? (
-            <button type="button" className="btn small danger" onClick={onClearHistory}>
+            <button type="button" className="btn small danger" onClick={onClearRotation}>
               Clear history
             </button>
           ) : null
         }
       >
         {!recent.length ? (
-          <div className="empty">No generated concepts recorded yet.</div>
+          <div className="empty">No concepts selected yet — your rotation history is empty.</div>
         ) : (
           <div>
             {recent.map((h) => (
@@ -151,14 +175,14 @@ export default function ConceptsSection({
                 <div>
                   <h4>{h.title}</h4>
                   <div className="meta">
-                    <span>{h.productName}</span>
+                    <span>{h.productName || 'Unnamed product'}</span>
                     <span>·</span>
-                    <span>{h.categoryLabel}</span>
+                    <span>{h.categoryLabel || h.categoryKey}</span>
                     <span>·</span>
                     <span>{formatDate(h.usedAt)}</span>
                   </div>
                 </div>
-                <Chip className="mono">{h.templateId}</Chip>
+                <Chip title={h.templateId}>{h.templateId}</Chip>
               </div>
             ))}
           </div>

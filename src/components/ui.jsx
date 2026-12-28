@@ -95,6 +95,17 @@ export function NeedProfile({ onGoUpload, what = 'this section' }) {
   );
 }
 
+export function Toast({ message, tone = 'good', onClose }) {
+  return (
+    <div className={`toast ${tone}`} role="status" aria-live="polite">
+      <span>{message}</span>
+      <button type="button" className="toast-x" aria-label="Dismiss notification" onClick={onClose}>
+        ×
+      </button>
+    </div>
+  );
+}
+
 export function formatDate(iso) {
   if (!iso) return '';
   const d = new Date(iso);

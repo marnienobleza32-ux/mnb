@@ -50,6 +50,14 @@ export const storage = {
   }
 };
 
+export function loadStore(key, fallback) {
+  return read(key, fallback);
+}
+
+export function saveStore(key, value) {
+  return write(key, value);
+}
+
 export function newId(prefix = 'id') {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 }
