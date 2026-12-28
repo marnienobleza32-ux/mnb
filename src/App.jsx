@@ -31,6 +31,7 @@ const emptyDraft = {
   mode: 'A',
   concepts: [],
   concept: null,
+  conceptMeta: null,
   prompts: null,
   seo: null,
   projectName: ''
@@ -183,15 +184,31 @@ export default function App() {
         seed: opts.ignoreHistory ? undefined : undefined
       });
       const concepts = result.concepts || [];
-      const updated = opts.ignoreHistory ? concepts : [...concepts, ...(draft.concepts || [])].slice(0, 12);
-      const pick = opts.pickFirst ? concepts[0] : draft.concept || concepts[0];
-      patch({ concepts: opts.append === false ? concepts : updated, concept: pick, prompts: null });
-      if (result.usedFallback && result.aiError) {
+      const existing = Array.isArray(draft.concepts) ? draft.concepts : [];
+      const takenIds = new Set(existing.map((c) => c.templateId));
+      const fresh = opts.append ? concepts.filter((c) => !takenIds.has(c.templateId)) : concepts;
+      const updated = opts.append ? [...existing, ...fresh] : concepts;
+      const pick = opts.append ? draft.concept || fresh[0] || null : fresh[0] || null;
+      patch({
+        concepts: updated,
+        concept: pick,
+        conceptMeta: {
+          source: result.source,
+          avoided: result.avoided,
+          usedFallback: result.usedFallback,
+          aiError: result.aiError || null,
+          aiUsed: Boolean(result.aiUsed),
+          aiNotUsedReason: result.aiNotUsedReason || null
+        },
+        prompts: null
+      });
+      if (opts.append && !fresh.length) {
+        notify('No new unused concepts for this category — clear the rotation history to start over.', 'warn');
+      } else if (result.usedFallback && result.aiError) {
         notify(`Concept model unavailable — rotated local concepts instead. ${result.aiError}`, 'warn');
       } else {
-        notify(`${concepts.length} new concept${concepts.length === 1 ? '' : 's'} generated${result.avoided ? ' (recent sequences avoided)' : ''}.`);
+        notify(`${fresh.length} new concept${fresh.length === 1 ? '' : 's'} generated${result.avoided ? ' with recent sequences avoided' : ''}.`);
       }
-      if (result.avoided === 0 && recent.length) notify('All templates for this category have been used — shuffled to vary the order.', 'warn');
     } catch (err) {
       setErr('concepts', err.message);
     } finally {
@@ -205,6 +222,7 @@ export default function App() {
       templateId: concept.templateId,
       title: concept.title,
       categoryKey: draft.profile?.category?.key || 'unspecified',
+      categoryLabel: draft.profile?.categoryLabel || 'Unspecified',
       productName: draft.profile?.productName || '',
       usedAt: new Date().toISOString(),
       scope: concept.scope || 'universal'
@@ -385,17 +403,19 @@ export default function App() {
           profile={profile}
           concepts={draft.concepts}
           concept={draft.concept}
+          conceptMeta={draft.conceptMeta}
           onGenerate={() => generateConcepts({})}
           onGenerateMore={() => generateConcepts({ append: true })}
           onSelect={selectConcept}
+          onBuildPrompts={() => {
+            scrollTo('prompts');
+            if (draft.concept) buildPrompts();
+          }}
           busy={busy.concepts}
           error={errors.concepts}
           rotation={rotation}
           onClearRotation={clearRotation}
-          onGoPrompt={() => {
-            scrollTo('prompts');
-            if (draft.concept) buildPrompts();
-          }}
+          onGoUpload={() => scrollTo('upload')}
         />
 
         <PromptsSection
