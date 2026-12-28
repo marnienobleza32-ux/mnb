@@ -524,9 +524,14 @@ export function selectConcepts(input) {
   const ordered = [...fresh, ...recycled];
   if (ordered.length === 0) return { concepts: [], usedFallback: false, avoided: [] };
 
-  // Deterministic-but-varied start offset so two different products don't always get the same first concept.
-  const offset = Math.abs(hashString(`${productName}|${seed}|${categoryKey}`)) % ordered.length;
-  const rotated = [...ordered.slice(offset), ...ordered.slice(0, offset)];
+  // Deterministic-but-varied start offset inside the FRESH pool only, so a run
+  // never repeats a recent template while unused templates remain.
+  const offset = fresh.length ? Math.abs(hashString(`${productName}|${seed}|${categoryKey}`)) % fresh.length : 0;
+  const rotated = [
+    ...fresh.slice(offset),
+    ...fresh.slice(0, offset),
+    ...recycled
+  ];
 
   const picked = rotated.slice(0, Math.min(count, rotated.length));
   const usedFallback = picked.length > fresh.length;
